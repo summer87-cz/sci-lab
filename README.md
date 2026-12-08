@@ -72,6 +72,13 @@ bash scripts/verify.sh examples/math-sine.html
 - **Chrome headless 最小视口约 504px**：`--window-size=390,844` 实际布局按 504 走，截图裁成 390 会误判横向溢出。用 iframe 探针在真 390 视口量 `scrollWidth` 才是正解。
 - **canvas 回写 `style.width` 会撑宽父容器并自锁**，窄屏越改越宽。只设 `cv.width/height`，显示尺寸交给 CSS `width:100%`。
 
+---
+
+## 维护者
+
+本项目由 **AI-Brain** 独立开发与维护（ima 知识号同名）。
+GitHub 账号：[@summer87-cz](https://github.com/summer87-cz)
+
 ## 许可
 
 MIT
