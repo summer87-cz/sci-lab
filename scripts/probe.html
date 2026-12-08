@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>probe</title></head>
+<body style="margin:0">
+<script>
+var q = new URLSearchParams(location.search);
+var base = q.get('src') || 'index.html';
+var W = parseInt(q.get('w') || '390', 10);
+var f = document.createElement('iframe');
+f.src = base;
+f.style.cssText = 'width:' + W + 'px;height:900px;border:0';
+f.onload = function(){
+  try {
+    var d = f.contentDocument;
+    var bad = [], wide = [];
+    var all = d.querySelectorAll('*');
+    for (var i = 0; i < all.length; i++) {
+      var el = all[i], r = el.getBoundingClientRect();
+      if (!r.width) continue;
+      var c = (typeof el.className === 'string' && el.className)
+        ? ('.' + el.className.trim().split(/\s+/).join('.')) : '';
+      if (r.right > W + 0.5) bad.push(el.tagName + c + ' right=' + r.right.toFixed(1));
+      if (r.width > W + 0.5) wide.push(el.tagName + c + ' w=' + r.width.toFixed(1));
+    }
+    document.title = 'SW=' + d.documentElement.scrollWidth + ' BAD=' + bad.length + ' WIDE=' + wide.length;
+    document.body.innerHTML = '<pre id="r">' + bad.slice(0, 15).concat(wide.slice(0, 15)).join('\n') + '</pre>';
+  } catch (e) {
+    document.title = 'ERR=' + e.message;
+  }
+};
+document.body.appendChild(f);
+</script>
+</body></html>

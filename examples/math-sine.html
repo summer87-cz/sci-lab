@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>y = A sin(ωx + φ) 图象变换</title>
+<style>
+  :root{
+    --bg:#f6f5f3; --card:#ffffff; --ink:#1f2430; --ink2:#5b6270;
+    --line:#e2e0da; --gold:#c8933a; --teal:#2f8f7f; --gray:#b6b2a9;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,-apple-system,sans-serif;
+    display:flex; justify-content:center; padding:14px; overflow-x:hidden;
+  }
+  .wrap{width:100%;max-width:1180px;min-width:0;display:flex;flex-direction:column;gap:12px}
+
+  header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding:0 4px}
+  h1{font-size:19px;margin:0;font-weight:600;letter-spacing:.2px}
+  .formula{
+    font-family:"Cambria Math","Times New Roman",Georgia,serif;
+    font-size:26px;color:var(--gold);font-weight:600;
+    font-variant-numeric:tabular-nums;
+  }
+  .formula .neg{color:#c05a4a}
+
+  .stage{
+    position:relative;background:var(--card);border:1px solid var(--line);
+    border-radius:14px;overflow:hidden;width:100%;min-width:0;
+    height:min(58vh,560px);min-height:320px;
+    box-shadow:0 1px 3px rgba(31,36,48,.04);
+  }
+  canvas{display:block;width:100%;height:100%}
+
+  .legend{
+    position:absolute;top:10px;right:12px;display:flex;flex-direction:column;gap:5px;
+    font-size:12px;color:var(--ink2);background:rgba(255,255,255,.86);
+    padding:7px 10px;border-radius:8px;border:1px solid var(--line);
+    backdrop-filter:blur(3px);
+  }
+  .legend i{display:inline-block;width:16px;height:0;border-top-width:2.5px;
+    border-top-style:solid;vertical-align:middle;margin-right:6px}
+  .legend .dash{border-top-style:dashed}
+
+  .panel{
+    background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:14px 16px;display:grid;gap:12px;
+    box-shadow:0 1px 3px rgba(31,36,48,.04);
+  }
+  .ctrls{display:grid;grid-template-columns:repeat(3,1fr);gap:26px}
+  .ctrl{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px}
+  .ctrl label{font-size:15px;font-weight:600;font-family:"Cambria Math",Georgia,serif;
+    color:var(--teal);min-width:36px;line-height:1.1}
+  .ctrl label span{display:block;font-size:10px;font-weight:400;color:var(--ink2);
+    font-family:inherit;letter-spacing:.4px;margin-top:3px;white-space:nowrap}
+  .ctrl output{
+    font-family:"Cambria Math",Georgia,serif;font-size:15px;font-weight:600;
+    font-variant-numeric:tabular-nums;min-width:44px;text-align:right;color:var(--ink)
+  }
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;height:26px;background:transparent;width:100%;
+  }
+  input[type=range]::-webkit-slider-runnable-track{
+    height:5px;background:var(--line);border-radius:3px;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:20px;height:20px;border-radius:50%;
+    background:var(--teal);border:3px solid #fff;margin-top:-8px;
+    box-shadow:0 1px 5px rgba(31,36,48,.28);cursor:pointer;
+  }
+  input[type=range]::-moz-range-track{height:5px;background:var(--line);border-radius:3px}
+  input[type=range]::-moz-range-thumb{
+    width:16px;height:16px;border-radius:50%;background:var(--teal);
+    border:3px solid #fff;box-shadow:0 1px 5px rgba(31,36,48,.28);cursor:pointer;
+  }
+
+  .stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;
+    border-top:1px solid var(--line);padding-top:12px}
+  .stat{text-align:center}
+  .stat b{display:block;font-family:"Cambria Math",Georgia,serif;font-size:16px;
+    font-variant-numeric:tabular-nums;color:var(--ink)}
+  .stat span{font-size:11px;color:var(--ink2);letter-spacing:.3px}
+
+  .tools{display:flex;gap:9px;flex-wrap:wrap;align-items:center;
+    border-top:1px solid var(--line);padding-top:12px}
+  button{
+    font:inherit;font-size:13px;padding:7px 14px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#fff;color:var(--ink);
+    transition:background .15s,border-color .15s,transform .1s;
+  }
+  button:hover{background:#f0efec}
+  button:active{transform:scale(.97)}
+  button.on{background:var(--gold);border-color:var(--gold);color:#fff;font-weight:600}
+  .sep{width:1px;height:20px;background:var(--line);margin:0 3px}
+  .hint{font-size:11px;color:var(--ink2);margin-left:auto}
+
+  @media(max-width:760px){
+    body{padding:10px}
+    h1{font-size:16px}
+    .formula{font-size:21px}
+    .stage{min-height:260px}
+    .ctrls{grid-template-columns:1fr;gap:6px}
+    .stats{grid-template-columns:repeat(2,1fr);gap:8px}
+    .stat:nth-child(5){grid-column:span 2}
+    .hint{display:none}
+    .legend{font-size:11px;padding:5px 8px}
+  }
+  @media(max-width:420px){
+    .stats{grid-template-columns:1fr}
+    .stat:nth-child(5){grid-column:span 1}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>五点法 · 图象变换</h1>
+    <div class="formula" id="formula"></div>
+  </header>
+
+  <div class="stage">
+    <canvas id="cv"></canvas>
+    <div class="legend">
+      <div><i style="border-color:#c8933a"></i>y = A sin(ωx+φ)</div>
+      <div><i class="dash" style="border-color:#b6b2a9"></i>y = sin x</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="ctrls">
+      <div class="ctrl">
+        <label>A<span>振幅</span></label>
+        <input type="range" id="rA" min="0.2" max="3" step="0.1" value="1">
+        <output id="oA">1.0</output>
+      </div>
+      <div class="ctrl">
+        <label>ω<span>角频率</span></label>
+        <input type="range" id="rW" min="0.5" max="3" step="0.1" value="1">
+        <output id="oW">1.0</output>
+      </div>
+      <div class="ctrl">
+        <label>φ<span>初相</span></label>
+        <input type="range" id="rP" min="-12" max="12" step="1" value="0">
+        <output id="oP">0</output>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><b id="sA">1</b><span>振幅 A</span></div>
+      <div class="stat"><b id="sT">2π</b><span>最小正周期 T</span></div>
+      <div class="stat"><b id="sF">1/2π</b><span>频率 f = 1/T</span></div>
+      <div class="stat"><b id="sS">0</b><span>相位偏移 −φ/ω</span></div>
+      <div class="stat"><b id="sM">[−1, 1]</b><span>值域</span></div>
+    </div>
+
+    <div class="tools">
+      <button id="bAnimate">▶ 演示平移</button>
+      <button id="bPoints" class="on">五点法关键点</button>
+      <button id="bBase" class="on">显示 y = sin x</button>
+      <div class="sep"></div>
+      <button data-preset="1,1,0">标准</button>
+      <button data-preset="2,1,0">A 放大 2 倍</button>
+      <button data-preset="1,2,0">ω 压缩 2 倍</button>
+      <button data-preset="1,1,6">φ 右移 π/2</button>
+      <button data-preset="2,2,-6">综合变换</button>
+      <div class="hint">拖动滑块观察 A、ω、φ 各自的作用</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var cv = document.getElementById('cv');
+  var ctx = cv.getContext('2d');
+  var rA = document.getElementById('rA'), rW = document.getElementById('rW'), rP = document.getElementById('rP');
+  var oA = document.getElementById('oA'), oW = document.getElementById('oW'), oP = document.getElementById('oP');
+  var formulaEl = document.getElementById('formula');
+  var showPoints = true, showBase = true, animating = false, rafId = null;
+
+  var A = 1, W = 1, P = 0;
+
+  function piStr(v, digits){
+    // 把弧度值渲染成 kπ 形式
+    if (Math.abs(v) < 1e-9) return '0';
+    var k = v / Math.PI;
+    var sign = k < 0 ? '−' : '';
+    k = Math.abs(k);
+    if (Math.abs(k - Math.round(k)) < 1e-6) {
+      var n = Math.round(k);
+      return sign + (n === 1 ? 'π' : n + 'π');
+    }
+    // 尝试 nπ/m
+    for (var m = 2; m <= 12; m++) {
+      if (Math.abs(k * m - Math.round(k * m)) < 1e-6) {
+        var num = Math.round(k * m);
+        return sign + (num === 1 ? '' : num) + 'π/' + m;
+      }
+    }
+    return sign + '≈' + k.toFixed(2) + 'π';
+  }
+
+  function fmt(v){ return (Math.round(v*10)/10).toFixed(1); }
+
+  function updateFormula(){
+    var aStr = (Math.abs(A-1) < 1e-9) ? '' : fmt(A);
+    var wStr = (Math.abs(W-1) < 1e-9) ? '' : fmt(W);
+    var pStr = '';
+    if (Math.abs(P) > 1e-9) {
+      pStr = (P > 0 ? ' + ' : ' − ') + piStr(Math.abs(P));
+    }
+    var inner = (wStr ? wStr : '') + 'x' + pStr;
+    if (!wStr && !pStr) inner = 'x';
+    formulaEl.innerHTML = 'y = ' + aStr + 'sin(' + inner + ')';
+  }
+
+  var lastW = 0, lastH = 0;
+  function resize(){
+    var r = cv.parentElement.getBoundingClientRect();
+    var dpr = window.devicePixelRatio || 1;
+    var cw = Math.round(r.width), ch = Math.round(r.height);
+    if (cw === lastW && ch === lastH) return;
+    lastW = cw; lastH = ch;
+    cv.width = Math.round(cw * dpr);
+    cv.height = Math.round(ch * dpr);
+    // 不设 style.width/height：显示尺寸交给 CSS 的 100%
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+
+  function draw(){
+    var r = cv.parentElement.getBoundingClientRect();
+    var w = r.width, h = r.height;
+    ctx.clearRect(0, 0, w, h);
+
+    var padL = 34, padR = 18, padT = 20, padB = 26;
+    var gw = w - padL - padR, gh = h - padT - padB;
+    if (gw <= 10 || gh <= 10) return;
+
+    var xMin = -2*Math.PI, xMax = 2*Math.PI;
+    var yMax = Math.max(1.6, Math.abs(A) * 1.28);
+
+    function X(x){ return padL + (x - xMin) / (xMax - xMin) * gw; }
+    function Y(y){ return padT + (yMax - y) / (2 * yMax) * gh; }
+
+    // 网格：每 π/2 一条竖线
+    ctx.strokeStyle = '#eeedea';
+    ctx.lineWidth = 1;
+    for (var x = xMin; x <= xMax + 1e-9; x += Math.PI/2) {
+      var px = X(x);
+      ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + gh); ctx.stroke();
+    }
+    // 横网格：整数 + 半整数
+    var stepY = yMax > 3 ? 1 : 0.5;
+    for (var y = -yMax; y <= yMax + 1e-9; y += stepY) {
+      var py = Y(y);
+      ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + gw, py); ctx.stroke();
+    }
+
+    // 坐标轴
+    ctx.strokeStyle = '#c9c5bc';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(padL, Y(0)); ctx.lineTo(padL + gw, Y(0)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(X(0), padT); ctx.lineTo(X(0), padT + gh); ctx.stroke();
+
+    // x 轴刻度与标签
+    ctx.fillStyle = '#7a808c';
+    ctx.font = '11px "Cambria Math",Georgia,serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    var xTicks = [-2*Math.PI, -Math.PI, 0, Math.PI, 2*Math.PI];
+    xTicks.forEach(function(t){
+      var px = X(t);
+      ctx.beginPath();
+      ctx.moveTo(px, Y(0) - 3); ctx.lineTo(px, Y(0) + 3);
+      ctx.strokeStyle = '#c9c5bc'; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.fillText(piStr(t), px, Y(0) + 6);
+    });
+
+    // y 轴刻度
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    [-Math.ceil(yMax)-1, -2, -1, 1, 2, Math.ceil(yMax)+1].forEach(function(t){
+      if (Math.abs(t) > yMax + 0.3) return;
+      var py = Y(t);
+      ctx.fillStyle = '#7a808c';
+      ctx.fillText(String(t), padL - 6, py);
+    });
+
+    // 基准曲线 y = sin x
+    if (showBase) {
+      ctx.save();
+      ctx.setLineDash([6, 5]);
+      ctx.strokeStyle = '#a8a49a';
+      ctx.lineWidth = 3.6;
+      ctx.beginPath();
+      for (var px2 = 0; px2 <= gw; px2++) {
+        var xx = xMin + px2 / gw * (xMax - xMin);
+        var yy = Math.sin(xx);
+        if (px2 === 0) ctx.moveTo(X(xx), Y(yy)); else ctx.lineTo(X(xx), Y(yy));
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 主曲线
+    ctx.strokeStyle = '#c8933a';
+    ctx.lineWidth = 2.6;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (var px3 = 0; px3 <= gw; px3++) {
+      var x3 = xMin + px3 / gw * (xMax - xMin);
+      var y3 = A * Math.sin(W * x3 + P);
+      if (px3 === 0) ctx.moveTo(X(x3), Y(y3)); else ctx.lineTo(X(x3), Y(y3));
+    }
+    ctx.stroke();
+
+    // 五点法关键点：一个周期内
+    if (showPoints) {
+      var x0 = -P / W;              // 起始零点
+      var T = 2 * Math.PI / W;
+      var pts = [
+        [x0,           0],
+        [x0 + T/4,     A],
+        [x0 + T/2,     0],
+        [x0 + 3*T/4,  -A],
+        [x0 + T,       0]
+      ];
+      pts.forEach(function(p, i){
+        if (p[0] < xMin - 0.4 || p[0] > xMax + 0.4) return;
+        var px4 = X(p[0]), py4 = Y(p[1]);
+        ctx.beginPath();
+        ctx.arc(px4, py4, 5.5, 0, Math.PI*2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = i % 2 === 1 ? '#2f8f7f' : '#c05a4a';
+        ctx.stroke();
+      });
+    }
+
+    // 相位偏移标注
+    if (Math.abs(P) > 1e-9) {
+      var shift = -P / W;
+      var pxS = Math.max(padL, Math.min(padL + gw, X(shift)));
+      ctx.save();
+      ctx.strokeStyle = '#2f8f7f';
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(pxS, padT);
+      ctx.lineTo(pxS, padT + gh);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = '#2f8f7f';
+      ctx.font = '600 11px "Cambria Math",Georgia,serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText('起点 x = ' + piStr(shift), pxS + 5, padT + 14);
+    }
+  }
+
+  function render(){
+    A = parseFloat(rA.value);
+    W = parseFloat(rW.value);
+    P = parseInt(rP.value, 10) * Math.PI / 12;
+
+    oA.textContent = fmt(A);
+    oW.textContent = fmt(W);
+    oP.textContent = piStr(P);
+
+    document.getElementById('sA').textContent = fmt(A);
+    var T = 2 * Math.PI / W;
+    document.getElementById('sT').textContent = piStr(T);
+    document.getElementById('sF').textContent = (W/(2*Math.PI)).toFixed(2) + '';
+    document.getElementById('sS').textContent = piStr(-P/W);
+    var lo = -A, hi = A;
+    document.getElementById('sM').textContent = '[' + fmt(lo) + ', ' + fmt(hi) + ']';
+
+    updateFormula();
+    draw();
+  }
+
+  rA.addEventListener('input', render);
+  rW.addEventListener('input', render);
+  rP.addEventListener('input', render);
+
+  document.getElementById('bPoints').addEventListener('click', function(){
+    showPoints = !showPoints;
+    this.classList.toggle('on', showPoints);
+    draw();
+  });
+  document.getElementById('bBase').addEventListener('click', function(){
+    showBase = !showBase;
+    this.classList.toggle('on', showBase);
+    draw();
+  });
+
+  var bAnim = document.getElementById('bAnimate');
+  bAnim.addEventListener('click', function(){
+    animating = !animating;
+    bAnim.classList.toggle('on', animating);
+    bAnim.textContent = animating ? '⏸ 暂停' : '▶ 演示平移';
+    if (animating) loop(); else if (rafId) cancelAnimationFrame(rafId);
+  });
+
+  var t0 = 0;
+  function loop(ts){
+    if (!animating) return;
+    if (!t0) t0 = ts;
+    var el = (ts - t0) / 1000;
+    // φ 从 −π 到 π 循环，约 6 秒一个来回
+    var v = Math.round(12 * Math.sin(el * 1.05));
+    rP.value = v;
+    render();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  document.querySelectorAll('[data-preset]').forEach(function(b){
+    b.addEventListener('click', function(){
+      var p = b.getAttribute('data-preset').split(',');
+      rA.value = p[0]; rW.value = p[1]; rP.value = p[2];
+      animating = false;
+      bAnim.classList.remove('on');
+      bAnim.textContent = '▶ 演示平移';
+      if (rafId) cancelAnimationFrame(rafId);
+      render();
+    });
+  });
+
+  window.addEventListener('resize', resize);
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(cv.parentElement);
+
+  resize();
+  render();
+})();
+</script>
+</body>
+</html>

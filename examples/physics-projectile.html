@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>平抛运动 · 运动的独立性</title>
+<style>
+  :root{
+    --bg:#eef2f7; --card:#ffffff; --ink:#1f2430; --ink2:#5b6270;
+    --line:#d8e0ea; --hot:#d4622a; --deep:#2b4a6f; --vx:#2b6fa8; --vy:#d4622a; --vsum:#b03a52;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--bg);color:var(--ink);
+    font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    display:flex;justify-content:center;padding:14px;overflow-x:hidden;
+  }
+  .wrap{width:100%;max-width:1180px;min-width:0;display:flex;flex-direction:column;gap:12px}
+
+  header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding:0 4px;min-width:0}
+  h1{font-size:19px;margin:0;font-weight:600}
+  .tagline{font-size:13px;color:var(--ink2)}
+  .tagline b{color:var(--hot)}
+
+  .stage{
+    position:relative;background:var(--card);border:1px solid var(--line);
+    border-radius:14px;overflow:hidden;width:100%;min-width:0;
+    height:min(58vh,540px);min-height:320px;
+    box-shadow:0 1px 3px rgba(31,36,48,.05);
+  }
+  canvas{display:block;width:100%;height:100%}
+
+  .legend{
+    position:absolute;top:10px;right:12px;display:flex;flex-direction:column;gap:4px;
+    font-size:11px;color:var(--ink2);background:rgba(255,255,255,.9);
+    padding:7px 9px;border-radius:8px;border:1px solid var(--line);
+  }
+  .legend i{display:inline-block;width:14px;height:0;border-top-width:2.5px;
+    border-top-style:solid;vertical-align:middle;margin-right:5px}
+
+  .panel{
+    background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:14px 16px;display:grid;gap:12px;
+    box-shadow:0 1px 3px rgba(31,36,48,.05);
+  }
+  .ctrls{display:grid;grid-template-columns:repeat(2,1fr);gap:22px}
+  .ctrl{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;min-width:0}
+  .ctrl label{font-size:14px;font-weight:600;color:var(--deep);min-width:58px;line-height:1.15}
+  .ctrl label span{display:block;font-size:10px;font-weight:400;color:var(--ink2);margin-top:3px;white-space:nowrap}
+  .ctrl output{font-size:14px;font-weight:600;min-width:58px;text-align:right;
+    font-variant-numeric:tabular-nums}
+
+  input[type=range]{-webkit-appearance:none;appearance:none;height:26px;background:transparent;width:100%;min-width:0}
+  input[type=range]::-webkit-slider-runnable-track{height:5px;background:var(--line);border-radius:3px}
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:20px;height:20px;border-radius:50%;
+    background:var(--hot);border:3px solid #fff;margin-top:-8px;
+    box-shadow:0 1px 5px rgba(31,36,48,.3);cursor:pointer;
+  }
+  input[type=range]::-moz-range-track{height:5px;background:var(--line);border-radius:3px}
+  input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;
+    background:var(--hot);border:3px solid #fff;box-shadow:0 1px 5px rgba(31,36,48,.3);cursor:pointer}
+
+  .stats{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;
+    border-top:1px solid var(--line);padding-top:12px}
+  .stat{text-align:center}
+  .stat b{display:block;font-size:15px;font-variant-numeric:tabular-nums;color:var(--ink)}
+  .stat span{font-size:10.5px;color:var(--ink2)}
+  .stat.hl b{color:var(--hot)}
+
+  .tools{display:flex;gap:9px;flex-wrap:wrap;align-items:center;
+    border-top:1px solid var(--line);padding-top:12px}
+  button{font:inherit;font-size:13px;padding:7px 14px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#fff;color:var(--ink);
+    transition:background .15s,transform .1s}
+  button:hover{background:#f3f6fa}
+  button:active{transform:scale(.97)}
+  button.on{background:var(--hot);border-color:var(--hot);color:#fff;font-weight:600}
+  .hint{font-size:11px;color:var(--ink2);margin-left:auto}
+
+  @media(max-width:760px){
+    body{padding:10px}
+    h1{font-size:16px}
+    .tagline{flex:1 1 100%;font-size:12px;line-height:1.5}
+    .stage{height:min(46vh,400px);min-height:250px}
+    .ctrls{grid-template-columns:1fr;gap:4px}
+    .stats{grid-template-columns:repeat(3,1fr)}
+    .stat span{font-size:9.5px}
+    .hint{display:none}
+  }
+  @media(max-width:420px){
+    .stats{grid-template-columns:repeat(2,1fr)}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>平抛运动</h1>
+    <div class="tagline">水平方向<b>匀速</b>，竖直方向<b>自由落体</b> —— 两个方向互不影响</div>
+  </header>
+
+  <div class="stage">
+    <canvas id="cv"></canvas>
+    <div class="legend">
+      <div><i style="border-color:#b03a52"></i>合速度 v</div>
+      <div><i style="border-color:#2b6fa8"></i>水平 v<sub>x</sub>（恒定）</div>
+      <div><i style="border-color:#d4622a"></i>竖直 v<sub>y</sub>（增大）</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="ctrls">
+      <div class="ctrl">
+        <label>v₀<span>初速度</span></label>
+        <input type="range" id="rV" min="5" max="25" step="1" value="15">
+        <output id="oV">15 m/s</output>
+      </div>
+      <div class="ctrl">
+        <label>h<span>抛出高度</span></label>
+        <input type="range" id="rH" min="5" max="45" step="1" value="20">
+        <output id="oH">20 m</output>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><b id="sT">2.02</b><span>飞行时间 t (s)</span></div>
+      <div class="stat hl"><b id="sX">30.3</b><span>水平射程 x (m)</span></div>
+      <div class="stat"><b id="sVx">15.0</b><span>v<sub>x</sub> (m/s)</span></div>
+      <div class="stat"><b id="sVy">19.8</b><span>v<sub>y</sub> (m/s)</span></div>
+      <div class="stat"><b id="sV">24.8</b><span>落地合速度 (m/s)</span></div>
+      <div class="stat"><b id="sAng">52.9°</b><span>落地速度偏角</span></div>
+    </div>
+
+    <div class="tools">
+      <button id="bPlay">▶ 播放</button>
+      <button id="bReset">↺ 回到起点</button>
+      <span class="hint">拖动下方时间条可停在任意时刻</span>
+    </div>
+
+    <div class="ctrl" style="grid-template-columns:auto 1fr auto">
+      <label style="min-width:58px">t<span>当前时刻</span></label>
+      <input type="range" id="rT" min="0" max="1000" step="1" value="1000">
+      <output id="oT" style="min-width:58px">2.02 s</output>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var G = 9.8;
+  var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  var rV = document.getElementById('rV'), rH = document.getElementById('rH'), rT = document.getElementById('rT');
+  var oV = document.getElementById('oV'), oH = document.getElementById('oH'), oT = document.getElementById('oT');
+  var bPlay = document.getElementById('bPlay'), bReset = document.getElementById('bReset');
+
+  var v0 = 15, h = 20, tNow = 0, playing = false, rafId = null, t0 = 0;
+
+  function tFall(){ return Math.sqrt(2 * h / G); }
+  function xRange(){ return v0 * tFall(); }
+
+  function draw(){
+    var r = cv.parentElement.getBoundingClientRect();
+    var w = r.width, ht = r.height;
+    ctx.clearRect(0, 0, w, ht);
+
+    var padL = 46, padR = 26, padT = 24, padB = 44;
+    var gw = w - padL - padR, gh = ht - padT - padB;
+    if (gw <= 10 || gh <= 10) return;
+
+    var XR = xRange() * 1.24;   // 右侧留出速度矢量空间
+    var YR = h * 1.30;          // 下方留出竖直矢量空间
+
+    function X(x){ return padL + (x / XR) * gw; }
+    function Y(y){ return padT + (y / YR) * gh; }   // y=0 在顶部，向下为正
+
+    // 网格
+    ctx.strokeStyle = '#e6ecf3'; ctx.lineWidth = 1;
+    var gx = niceStep(XR, 6), gy = niceStep(YR, 5);
+    for (var x = 0; x <= XR; x += gx) {
+      ctx.beginPath(); ctx.moveTo(X(x), padT); ctx.lineTo(X(x), padT + gh); ctx.stroke();
+    }
+    for (var y = 0; y <= YR; y += gy) {
+      ctx.beginPath(); ctx.moveTo(padL, Y(y)); ctx.lineTo(padL + gw, Y(y)); ctx.stroke();
+    }
+
+    // 坐标轴
+    ctx.strokeStyle = '#9fb0c4'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(padL, padT + gh); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(padL, Y(h)); ctx.lineTo(padL + gw, Y(h)); ctx.stroke();
+
+    // 刻度（标签统一放到最后绘制，避免被矢量箭头覆盖）
+
+    // 地面
+    ctx.strokeStyle = '#c3d0dd'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(padL, Y(h)); ctx.lineTo(padL + gw, Y(h)); ctx.stroke();
+
+    // 完整轨迹（虚线）
+    var tf = tFall();
+    ctx.save();
+    ctx.setLineDash([5, 5]);
+    ctx.strokeStyle = '#b9c6d4'; ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (var i = 0; i <= 120; i++) {
+      var tt = tf * i / 120;
+      var px = X(v0 * tt), py = Y(0.5 * G * tt * tt);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // 已运动部分（实线）
+    if (tNow > 0.001) {
+      ctx.strokeStyle = '#2b4a6f'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+      ctx.beginPath();
+      var steps = Math.max(2, Math.round(120 * tNow / tf));
+      for (var j = 0; j <= steps; j++) {
+        var t2 = tNow * j / steps;
+        var qx = X(v0 * t2), qy = Y(0.5 * G * t2 * t2);
+        if (j === 0) ctx.moveTo(qx, qy); else ctx.lineTo(qx, qy);
+      }
+      ctx.stroke();
+    }
+
+    // 当前小球位置与速度
+    var bx = v0 * tNow, by = 0.5 * G * tNow * tNow;
+    var vx = v0, vy = G * tNow;
+    var cx = X(bx), cy = Y(by);
+
+    // 速度矢量
+    if (tNow > 0.02) {
+      var sc = 0.20 * Math.min(gw, gh) / 25;  // 缩放：25m/s 对应约 0.20 画布边长
+      arrow(cx, cy, cx + vx * sc, cy, '#2b6fa8', 2.4);
+      arrow(cx, cy, cx, cy + vy * sc, '#d4622a', 2.4);
+      arrow(cx, cy, cx + vx * sc, cy + vy * sc, '#b03a52', 2.8);
+      // 虚线补成矩形，显示独立性
+      ctx.save();
+      ctx.setLineDash([3, 3]); ctx.strokeStyle = 'rgba(43,74,111,.32)'; ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(cx + vx * sc, cy); ctx.lineTo(cx + vx * sc, cy + vy * sc);
+      ctx.moveTo(cx, cy + vy * sc); ctx.lineTo(cx + vx * sc, cy + vy * sc);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 小球
+    ctx.beginPath(); ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+    ctx.fillStyle = '#b03a52'; ctx.fill();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.stroke();
+
+    // 起点标记
+    ctx.beginPath(); ctx.arc(X(0), Y(0), 4, 0, Math.PI * 2);
+    ctx.fillStyle = '#9fb0c4'; ctx.fill();
+
+    // 落地标记
+    if (tNow >= tf - 0.02) {
+      var lx = X(v0 * tf);
+      ctx.beginPath(); ctx.arc(lx, Y(h), 5, 0, Math.PI * 2);
+      ctx.fillStyle = '#d4622a'; ctx.fill();
+      ctx.font = '600 11px system-ui,sans-serif';
+      ctx.textBaseline = 'bottom';
+      ctx.textAlign = lx > padL + gw - 60 ? 'right' : 'center';
+      ctx.lineWidth = 3; ctx.strokeStyle = '#fff';
+      ctx.strokeText('落点 ' + fmt(v0 * tf) + ' m', lx, Y(h) - 26);
+      ctx.fillStyle = '#d4622a';
+      ctx.fillText('落点 ' + fmt(v0 * tf) + ' m', lx, Y(h) - 26);
+    }
+
+    // 轴标签最后画：白描边兜底，保证被曲线/箭头压住时仍可读
+    ctx.font = '11px system-ui,sans-serif';
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = 'rgba(255,255,255,.94)';
+    ctx.fillStyle = '#6b7a8c';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    for (var xx2 = 0; xx2 <= XR; xx2 += gx) {
+      var tx = X(xx2), ty = Y(h) + 7;
+      ctx.strokeText(fmt(xx2), tx, ty);
+      ctx.fillText(fmt(xx2), tx, ty);
+    }
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    for (var yy2 = 0; yy2 <= YR; yy2 += gy) {
+      var tx2 = padL - 7, ty2 = Y(yy2);
+      ctx.strokeText(fmt(yy2), tx2, ty2);
+      ctx.fillText(fmt(yy2), tx2, ty2);
+    }
+  }
+
+  function arrow(x1, y1, x2, y2, color, lw){
+    var a = Math.atan2(y2 - y1, x2 - x1);
+    var head = 8;
+    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = lw;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - head * Math.cos(a - 0.42), y2 - head * Math.sin(a - 0.42));
+    ctx.lineTo(x2 - head * Math.cos(a + 0.42), y2 - head * Math.sin(a + 0.42));
+    ctx.closePath(); ctx.fill();
+  }
+
+  function niceStep(range, target){
+    var raw = range / target;
+    var p = Math.pow(10, Math.floor(Math.log10(raw)));
+    var n = raw / p;
+    var step = n <= 1.5 ? 1 : n <= 3 ? 2 : n <= 7 ? 5 : 10;
+    return step * p;
+  }
+
+  function fmt(v){
+    if (Math.abs(v) >= 100) return v.toFixed(0);
+    if (Math.abs(v) >= 10) return v.toFixed(1);
+    return v.toFixed(1);
+  }
+
+  function renderStats(){
+    var tf = tFall();
+    var vx = v0, vy = G * tf;
+    var vsum = Math.sqrt(vx * vx + vy * vy);
+    var ang = Math.atan2(vy, vx) * 180 / Math.PI;
+    document.getElementById('sT').textContent = tf.toFixed(2);
+    document.getElementById('sX').textContent = (v0 * tf).toFixed(1);
+    document.getElementById('sVx').textContent = vx.toFixed(1);
+    document.getElementById('sVy').textContent = vy.toFixed(1);
+    document.getElementById('sV').textContent = vsum.toFixed(1);
+    document.getElementById('sAng').textContent = ang.toFixed(1) + '°';
+  }
+
+  function render(){
+    v0 = parseFloat(rV.value);
+    h = parseFloat(rH.value);
+    var tf = tFall();
+    tNow = Math.min(parseFloat(rT.value) / 1000 * tf, tf);
+    oV.textContent = v0 + ' m/s';
+    oH.textContent = h + ' m';
+    oT.textContent = tNow.toFixed(2) + ' s';
+    renderStats();
+    draw();
+  }
+
+  // 参数变化时：时间条位置按比例保留
+  function onParam(){
+    v0 = parseFloat(rV.value);
+    h = parseFloat(rH.value);
+    var frac = parseFloat(rT.value) / 1000;
+    oV.textContent = v0 + ' m/s';
+    oH.textContent = h + ' m';
+    tNow = frac * tFall();
+    oT.textContent = tNow.toFixed(2) + ' s';
+    renderStats();
+    draw();
+  }
+
+  rV.addEventListener('input', onParam);
+  rH.addEventListener('input', onParam);
+  rT.addEventListener('input', render);
+
+  bReset.addEventListener('click', function(){
+    playing = false; bPlay.classList.remove('on'); bPlay.textContent = '▶ 播放';
+    if (rafId) cancelAnimationFrame(rafId);
+    rT.value = 0; render();
+  });
+
+  bPlay.addEventListener('click', function(){
+    playing = !playing;
+    bPlay.classList.toggle('on', playing);
+    bPlay.textContent = playing ? '⏸ 暂停' : '▶ 播放';
+    if (playing) {
+      if (parseFloat(rT.value) >= 999) { rT.value = 0; render(); }
+      t0 = 0;
+      rafId = requestAnimationFrame(loop);
+    } else if (rafId) {
+      cancelAnimationFrame(rafId);
+    }
+  });
+
+  function loop(ts){
+    if (!playing) return;
+    if (!t0) t0 = ts;
+    var tf = tFall();
+    var dur = tf * 1000 / 1.0;   // 真实时长按 1 倍速（简化）
+    var frac = Math.min(1, (ts - t0) / Math.min(dur, 4000));
+    rT.value = Math.round(frac * 1000);
+    render();
+    if (frac >= 1) {
+      playing = false; bPlay.classList.remove('on'); bPlay.textContent = '▶ 播放';
+      return;
+    }
+    rafId = requestAnimationFrame(loop);
+  }
+
+  var lastW = 0, lastH = 0;
+  function resize(){
+    var r = cv.parentElement.getBoundingClientRect();
+    var dpr = window.devicePixelRatio || 1;
+    var cw = Math.round(r.width), ch = Math.round(r.height);
+    if (cw === lastW && ch === lastH) return;
+    lastW = cw; lastH = ch;
+    cv.width = Math.round(cw * dpr);
+    cv.height = Math.round(ch * dpr);
+    // 不设 style.width/height：显示尺寸交给 CSS 的 100%，
+    // 否则像素值会反过来撑宽父容器，在窄屏上锁死宽度。
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+
+  window.addEventListener('resize', resize);
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(cv.parentElement);
+
+  resize();
+  rT.value = 1000;
+  render();
+})();
+</script>
+</body>
+</html>
